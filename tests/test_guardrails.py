@@ -393,6 +393,39 @@ class ReadingCardTests(unittest.TestCase):
         # Path stored with forward slashes even on Windows.
         self.assertNotIn("\\", rec["reading_card"])
 
+    def test_check_does_not_report_all_complete_with_unparseable_cards(self):
+        meta = dict(self._full_meta(), title="Complete fixture", doi="10.1/fixture")
+        write(self.ws, "reading-cards/valid.md", "<!-- META\n" + json.dumps(meta) + "\n-->\n")
+        invalid_cards = (b"<!-- META\n{not-json\n-->\n", b"<!-- META\n[]\n-->\n",
+                         b"<!-- META\nnull\n-->\n", b"<!-- META\n{}\n", b"\xff")
+        for contents in invalid_cards:
+            with self.subTest(contents=contents):
+                (self.ws / "reading-cards/invalid.md").write_bytes(contents)
+                result = self._run_reading("check", str(self.ws))
+                report = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, report)
+                self.assertIn("reading-cards/invalid.md", report)
+                self.assertNotIn("全部完整", report)
+                self.assertNotIn("Traceback", report)
+
+    def test_sync_reports_unparseable_card_and_preserves_valid_partial_sync(self):
+        meta = dict(self._full_meta(), title="Complete fixture", doi="10.1/fixture", synced=False)
+        write(self.ws, "reading-cards/valid.md", "<!-- META\n" + json.dumps(meta) + "\n-->\n")
+        bad_path = self.ws / "reading-cards/invalid.md"
+        write(self.ws, "reading-cards/invalid.md", "<!-- META\n{not-json\n-->\n")
+        before = bad_path.read_bytes()
+
+        result = self._run_reading("sync", str(self.ws))
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("reading-cards/invalid.md", result.stdout + result.stderr)
+        self.assertEqual(bad_path.read_bytes(), before)
+        record, = reading.load(self.ws / "evidence.json")["evidence"]
+        self.assertEqual(record["reading_card"], "reading-cards/valid.md")
+        self.assertEqual(record["citation_verdict"], "UNRESOLVED")
+        self.assertIsNone(record["support_status"])
+        self.assertTrue(reading.parse_card(self.ws / "reading-cards/valid.md")["synced"])
+
     def test_bound_source_drift_blocks_gate2_after_successful_sync(self):
         write(self.ws, "sources/paper.txt", "Version A")
         source = self.ws / "sources/paper.txt"

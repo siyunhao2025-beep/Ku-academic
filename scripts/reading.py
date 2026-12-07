@@ -173,6 +173,8 @@ def parse_card(p: Path):
     text = p.read_text(encoding="utf-8")
     m = re.search(r"<!-- META.*?\n(.*?)\n-->", text, re.S)
     meta = json.loads(m.group(1)) if m else {}
+    if not isinstance(meta, dict) or (m is None and "<!-- META" in text):
+        raise ValueError("META 块必须是完整的 JSON 对象")
     # 以正文勾选/内容为准，回填几个关键字段（防止只改了 markdown 没改 JSON）
     sm = re.search(r"结论强度.*?\n((?:\s*- \[.\][^\n]*\n){3})", text, re.S)
     if sm:
@@ -263,7 +265,7 @@ def collect(ws):
     for p in sorted(d.glob("*.md")):
         try:
             meta = parse_card(p)
-        except (json.JSONDecodeError, re.error):
+        except (OSError, ValueError, re.error):
             meta = {"_parse_error": True}
         meta["_file"] = p.relative_to(ws).as_posix()
         out.append(meta)
@@ -279,7 +281,7 @@ def cmd_list(ws):
     print(f"共 {len(cards)} 张精读卡片：\n")
     for m in cards:
         if m.get("_parse_error"):
-            print(f"  ⚠️ {m['_file']} META 块损坏，无法解析")
+            print(f"  ⚠️ {m['_file']} META 块无法读取或解析")
             continue
         miss = completeness(m, ws)
         tag = "✅完整" if not miss else f"🔄缺{len(miss)}项"
@@ -300,17 +302,21 @@ def cmd_check(ws):
         sys.exit(1)
     if corrupted:
         for m in corrupted:
-            print(f"⚠️ META 块损坏：{m['_file']}")
+            print(f"⛔ META 块无法读取或解析：{m['_file']}")
     if bad:
         print("⛔ 以下卡片不完整，没填完不算读过：\n")
         for m, miss in bad:
             print(f"  {m.get('_file')}：缺 {'、'.join(miss)}")
+    if bad or corrupted:
         sys.exit(1)
     print(f"✅ {len(cards)} 张卡片全部完整。可运行 sync 同步进 evidence.json。")
 
 
 def cmd_sync(ws):
     cards = collect(ws)
+    corrupted = [m for m in cards if m.get("_parse_error")]
+    for m in corrupted:
+        print(f"⛔ 未同步：{m['_file']}：META 块无法读取或解析", file=sys.stderr)
     complete = [m for m in cards if not m.get("_parse_error") and not completeness(m)]
     if not complete:
         print("没有完整卡片可同步，先运行 check 看缺什么。")
@@ -380,6 +386,7 @@ def cmd_sync(ws):
     if rejected:
         for issue in rejected:
             print(f"⛔ 未同步：{issue}", file=sys.stderr)
+    if rejected or corrupted:
         sys.exit(1)
 
 

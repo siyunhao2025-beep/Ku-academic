@@ -360,3 +360,21 @@ Python 模块，未复制上游代码、提示词或模板，也未执行上游�
 原闸门可把重复、不存在或身份未通过的 ID 算入缺口门槛。独立实现复核 ID 是否存在、唯一且
 身份状态为 `VERIFIED`，保留原阈值、原证据、引用支持审核和后续阶段；不会合并报告族、
 推断研究独立性或判断缺口成立。未引入新依赖、外部服务、上游代码、模板或测试。
+
+## 2026-12-07 精读卡片解析失败不得静默放行
+
+以下候选锁定提交均为根 MIT 许可，2026-12-07 10:18:07（Asia/Shanghai）由 GitHub 公共 REST
+`stargazers_count` 采集均为 0★。静态阅读主入口、相关契约、实现与测试；没有运行第三方脚本、
+安装器、hooks、模型或外部服务，也未复制其代码、提示词、测试、案例或领域内容。
+
+| 来源 | 锁定提交 | 概念适配边界 |
+|---|---|---|
+| [verwizard/lit-review-v2-codex-skill](https://github.com/verwizard/lit-review-v2-codex-skill/tree/64a813bd20bffa2130db1e44cd090a00c9ffa28c) | `64a813bd20bffa2130db1e44cd090a00c9ffa28c` | `scripts/review_lint.py`、`tests/test_scripts.py`：必需证据文件不能读取、缺少证据映射等问题作为显式错误；只参考失败保留原则，不引入 CSV 数据模型、引用语法、运行时或综述模板。 |
+| [zeqi-zeqi/literature-screening-skill](https://github.com/zeqi-zeqi/literature-screening-skill/tree/e8ffa5a9bb146ddd50f8fe13bd4facfc456f66b1) | `e8ffa5a9bb146ddd50f8fe13bd4facfc456f66b1` | `references/audit-schema.md`、`scripts/screening_tools.mjs`、`tests/smoke-test.mjs`：输入记录解析错误显式失败，最终判断覆盖原有记录。只参考不可静默遗漏原则，不引入 Node.js、筛选协议或另一套账本。 |
+
+本仓旧 `reading.py check` 已知道语法损坏的 META 无法解析，却可能排除该卡片后仍报告全部完整；
+JSON 数组或 null 会产生未定位卡片的异常。旧 `sync` 在混合完整卡片与损坏卡片时还可能只同步前者
+并给出成功退出码。先用合成回归复现，再独立修正：要求显式 META 为完整 JSON 对象；无法读取或
+解析的卡片逐项保留为错误，`check` 和 `sync` 非零退出；`sync` 保留有效卡片的既有部分同步行为，
+不改坏卡片，身份/支持仍待核验。仅修失效可见性，不证明科学阅读质量，也不改阶段、阈值、
+research-mother 标识、可替换领域包、事实锁或变更传播。无新依赖或外部数据。
