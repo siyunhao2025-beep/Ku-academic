@@ -378,3 +378,22 @@ JSON 数组或 null 会产生未定位卡片的异常。旧 `sync` 在混合完�
 解析的卡片逐项保留为错误，`check` 和 `sync` 非零退出；`sync` 保留有效卡片的既有部分同步行为，
 不改坏卡片，身份/支持仍待核验。仅修失效可见性，不证明科学阅读质量，也不改阶段、阈值、
 research-mother 标识、可替换领域包、事实锁或变更传播。无新依赖或外部数据。
+
+## 2026-12-08 P2 的 100% 文献身份门不得误计其他状态
+
+候选均锁定根 MIT 许可，分别于 2026-12-08 10:15:34 和 10:15:35（Asia/Shanghai）采集 GitHub
+公共 REST `stargazers_count`，均为 0★。仅静态读取入口、相关实现及可见测试；未运行第三方
+脚本、安装器、hooks、外部检索或模型服务，也未复制代码、提示词、阈值、素材或测试。
+
+| 来源 | 锁定提交 | 概念边界 |
+|---|---|---|
+| [Xinhui-Luo/cite-guard](https://github.com/Xinhui-Luo/cite-guard/tree/767f3e22536ccfd9245a9a32abd22158c75e0202) | `767f3e22536ccfd9245a9a32abd22158c75e0202` | 主入口与 `tests/test_cite_guard.py` 区分已验证、元数据错配、服务不可达等。只参考正面核验状态与其他状态严格区分；不采用其格式化器、近似阈值或允许错配/不可达仍退出 0 的门禁语义。 |
+| [ganma0517/literature-review-hardened](https://github.com/ganma0517/literature-review-hardened/tree/28508bfff26fd48353b0d636f6de1857ef9c7fa0) | `28508bfff26fd48353b0d636f6de1857ef9c7fa0` | 许可注明其衍生自 brycewang-stanford/Auto-Empirical-Research-Skills 的 MIT 文献综述 Skill。仅参考核验先于引用、身份与支持分离的原则；不复制工作流、查证脚本、提示词或案例。 |
+
+本仓既有 P2 契约明确要求身份为 `VERIFIED` 的记录占 100%，但旧整体检查只识别空值和
+`UNRESOLVED`。以两个已核验且支撑缺口的合成条目作对照，添加未被缺口引用的 `MISMATCH`、
+`RETRACTED`、未知状态或非对象条目时，旧整体闸门仍报告通过。本轮先复现，再仅比较已有
+`verified` 集合与纳入记录总数：全体身份均为显式 `VERIFIED` 才通过；缺失、未解析、错配、撤稿、
+未知或非对象记录均阻断，并报告已核验数/总数。原 100% 阈值、缺口回查、支持阻断、精读版本核对、
+P0–P6、事实锁、变更传播与 `research-mother` 母架构不变。不增依赖，也不把身份状态当成支持
+某个科学主张的证明；条目中的 `VERIFIED` 仍需来自真实核验过程。

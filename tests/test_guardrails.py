@@ -67,6 +67,25 @@ class ProgressGateTests(unittest.TestCase):
         names = {n: ok for ok, n, _ in results}
         self.assertFalse(names["证据矩阵有条目"])
 
+    def test_gate2_requires_all_citation_identities_verified_even_outside_gaps(self):
+        thresholds = dict(self.thr, gate2_min_references=2, gate2_min_gaps=1,
+                          gate2_evidence_per_gap=2)
+        good = [{"id": ident, "citation_verdict": "VERIFIED", "support_status": "SUPPORTS"}
+                for ident in ("E1", "E2")]
+        write(self.ws, "gaps.json", [{"id": "G1", "evidence_ids": ["E1", "E2"]}])
+        write(self.ws, "evidence.json", {"evidence": good})
+        self.assertTrue(all(ok for ok, _, _ in progress.check_p2(self.ws, thresholds)))
+
+        other_rows = [{"id": "E3", "citation_verdict": status, "support_status": "SUPPORTS"}
+                      for status in ("MISMATCH", "RETRACTED", "UNKNOWN", "UNRESOLVED", None)]
+        other_rows += [{"id": "E3"}, "not an evidence record"]
+        for row in other_rows:
+            with self.subTest(row=row):
+                write(self.ws, "evidence.json", {"evidence": good + [row]})
+                results = progress.check_p2(self.ws, thresholds)
+                self.assertEqual([ok for ok, name, _ in results
+                                  if name.startswith("所有文献身份已核验")], [False], results)
+
     def test_gate2_rejects_gap_evidence_that_cannot_be_counted(self):
         thresholds = dict(self.thr, gate2_min_references=2, gate2_min_gaps=1,
                           gate2_evidence_per_gap=2)

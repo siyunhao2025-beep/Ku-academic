@@ -157,10 +157,8 @@ def check_p2(ws: Path, thr):
     r.append((len(records) >= thr["gate2_min_references"],
               f"纳入文献≥{thr['gate2_min_references']}（综述下限，原创可在domain覆盖）",
               f"{len(records)} 篇"))
-    unresolved = [e for e in records if isinstance(e, dict)
-                  and e.get("citation_verdict") in (None, "UNRESOLVED")]
-    r.append((len(records) >= 1 and len(unresolved) == 0, "所有文献身份已核验（无 UNRESOLVED）",
-              f"{len(unresolved)} 条未核验" if records else "尚无文献"))
+    r.append((bool(records) and len(verified) == len(records), "所有文献身份已核验（100% VERIFIED）",
+              f"{len(verified)}/{len(records)} 条 VERIFIED" if records else "尚无文献"))
     blocked = [e for e in records if isinstance(e, dict)
                and e.get("support_status") in ("CONTRADICTS", "DOES_NOT_SUPPORT")]
     r.append((len(records) >= 1 and len(blocked) == 0, "无未处理的硬阻断引用",
