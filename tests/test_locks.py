@@ -103,6 +103,56 @@ class VerifyTests(unittest.TestCase):
         self.assertFalse(report['ok'])
         self.assertTrue(report['red_changed'])
 
+    def test_numeric_qualification_is_part_of_the_red_lock(self):
+        pairs = [
+            ('The duration was approximately 500 h.', 'The duration was 500 h.'),
+            ('The duration was 500 h.', 'The duration was about 500 h.'),
+            ('持续约500 h。', '持续 500 h。'),
+            ('Sample size n ≈ 48.', 'Sample size n = 48.'),
+            ('Sample size n = 48.', 'Sample size n = about 48.'),
+        ]
+        for before, after in pairs:
+            with self.subTest(before=before, after=after):
+                report = locks.verify(before, after)
+                self.assertFalse(report['ok'])
+                self.assertTrue(report['red_changed'] or report['red_missing']
+                                or report['red_added'])
+
+        self.assertTrue(locks.verify('Measured approximately 500 h.',
+                                     'Measured about 500 h.')['ok'])
+        self.assertTrue(locks.verify('持续约500 h。', '持续大约 500 h。')['ok'])
+        self.assertTrue(locks.verify('Sample size n ≈ 48.',
+                                     'Sample size n = about 48.')['ok'])
+
+    def test_threshold_direction_and_strictness_are_locked(self):
+        pairs = [
+            ('Keep values >= 5 K.', 'Keep values <= 5 K.'),
+            ('Keep values > 5 K.', 'Keep values >= 5 K.'),
+            ('Duration was 5 h.', 'Duration was > 5 h.'),
+            ('Duration was at most 5 h.', 'Duration was 5 h.'),
+            ('Keep values at least 5 K.', 'Keep values at most 5 K.'),
+            ('保留不低于5 K 的记录。', '保留低于5 K 的记录。'),
+            ('Use x > 5 and y < 5.', 'Use x > 5 and y > 5.'),
+            ('Use > 5 h and < 5 K.', 'Use < 5 h and > 5 K.'),
+        ]
+        for before, after in pairs:
+            with self.subTest(before=before, after=after):
+                report = locks.verify(before, after)
+                self.assertFalse(report['ok'])
+                self.assertTrue(report['red_changed'] or report['red_missing']
+                                or report['red_added'])
+
+        self.assertTrue(locks.verify('Keep values >= 5 K.',
+                                     'Keep values at least 5 K.')['ok'])
+        self.assertTrue(locks.verify('保留 ≥ 5 K 的记录。',
+                                     '保留不少于5 K 的记录。')['ok'])
+        self.assertTrue(locks.verify('Keep values <= 5 K.',
+                                     'Keep values no greater than 5 K.')['ok'])
+
+        report = locks.verify('Keep values >= 5 K.', 'Keep values <= 5 K.')
+        self.assertIn('>=', [item.get('was_qualifier') for item in report['red_changed']])
+        self.assertIn('<=', [item.get('qualifier') for item in report['red_added']])
+
     def test_lost_fact_is_a_violation(self):
         after = 'The anomaly reached 12.5 K.'
         report = locks.verify(BASE, after)
