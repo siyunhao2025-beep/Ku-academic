@@ -19,8 +19,9 @@ definition sentence for a term used in a red fact is escalated to a temporary re
 lock. Keeping the number while losing its definition is the failure mode this
 exists to prevent.
 
-Numbers are compared as normalised multisets, so rewriting "6 hours" as "6 h" is
-fine while turning 6 into 12, or dropping the unit, is not.
+Numbers are compared as normalised multisets, including recognised approximation
+markers and comparison bounds. This is a lexical check, not a proof that two
+scientific statements have the same meaning.
 """
 from __future__ import annotations
 
@@ -38,11 +39,28 @@ UNITS = (r"km/s|km|m/s|mm|cm|nm|kg|mbar|hPa|Pa|kW/m2|W/m2|W·m-2|"
          r"deg|°|arcmin|arcsec|%|permil|"
          r"Jy|K/km|K/day|K/km/day")
 NUMBER = r"[+-]?\d+(?:[.,]\d+)?"
-NUM_UNIT = re.compile(r"(?<![\w.])(%s)\s*(%s)(?![\w])" % (NUMBER, UNITS), re.IGNORECASE)
+APPROX = r"(?:\b(?:approximately|about|roughly|around)\b|\bapprox\b\.?|大约|约为|大概|约|≈)"
+BOUND_OPERATORS = {
+    ">=": ">=", "≥": ">=", "不少于": ">=", "不低于": ">=", "不小于": ">=",
+    "至少": ">=", "at least": ">=", "no less than": ">=", "not less than": ">=",
+    "<=": "<=", "≤": "<=", "不超过": "<=", "不高于": "<=", "不大于": "<=",
+    "至多": "<=", "at most": "<=", "no more than": "<=", "not more than": "<=",
+    "no greater than": "<=", "not greater than": "<=",
+    ">": ">", "超过": ">", "高于": ">", "大于": ">", "greater than": ">", "more than": ">",
+    "<": "<", "低于": "<", "少于": "<", "小于": "<", "less than": "<",
+}
+# Match longer/negated forms before their shorter suffixes.
+BOUND = "|".join(
+    r"\b" + re.escape(term).replace(r"\ ", r"\s+") + r"\b"
+    if term.isascii() and term[0].isalpha() else re.escape(term)
+    for term in sorted(BOUND_OPERATORS, key=len, reverse=True))
+NUM_UNIT = re.compile(r"(?:(%s|%s)\s*|(?<![\w.]))(%s)\s*(%s)(?![\w])"
+                      % (APPROX, BOUND, NUMBER, UNITS), re.IGNORECASE)
 BARE_NUMBER = re.compile(r"(?<![\w.,])(%s)(?![\w.,]?\d)" % NUMBER)
-SAMPLE_COUNT = re.compile(r"\b[nN]\s*=\s*(%s)\b" % NUMBER)
+SAMPLE_COUNT = re.compile(r"\bn\s*(=|≈)\s*(?:(%s)\s*)?(%s)\b" % (APPROX, NUMBER),
+                          re.IGNORECASE)
 # A bare "=" is deliberately excluded: "n = 48" is a sample count, not a threshold.
-THRESHOLD = re.compile(r"(>=|<=|>|<|≥|≤|超过|低于|高于|不少于|不超过|至少|至多)\s*(%s)" % NUMBER)
+THRESHOLD = re.compile(r"(%s)\s*(%s)" % (BOUND, NUMBER), re.IGNORECASE)
 TIME_WINDOW = re.compile(
     r"(\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?)|"
     r"(\d{1,2}:\d{2}\s*(?:UT|UTC)?)|"
@@ -70,23 +88,46 @@ def normalise_number(value):
     return str(value).replace(",", ".")
 
 
+def _qualifier(marker):
+    if not marker:
+        return ""
+    return BOUND_OPERATORS.get(" ".join(marker.lower().split()), "approximate")
+
+
+def _fact_key(fact):
+    return (fact["kind"], fact["value"], fact["unit"], fact.get("qualifier", ""))
+
+
 def _facts(text, domain_terms):
     """Return the raw facts found in one sentence, with their lock level."""
     found = []
-    for value in SAMPLE_COUNT.findall(text):
-        found.append({"kind": "sample_count", "surface": "n=%s" % normalise_number(value),
-                      "value": normalise_number(value), "unit": "", "level": "red"})
-    for _op, value in THRESHOLD.findall(text):
-        found.append({"kind": "threshold", "surface": "threshold %s" % normalise_number(value),
-                      "value": normalise_number(value), "unit": "", "level": "red"})
+    for op, approx, value in SAMPLE_COUNT.findall(text):
+        approximate = op == "≈" or bool(approx)
+        fact = {"kind": "sample_count", "surface": "n%s%s" % ("≈" if approximate else "=",
+                                                               normalise_number(value)),
+                "value": normalise_number(value), "unit": "", "level": "red"}
+        if approximate:
+            fact["qualifier"] = "approximate"
+        found.append(fact)
+    for op, value in THRESHOLD.findall(text):
+        qualifier = _qualifier(op)
+        found.append({"kind": "threshold", "surface": "threshold %s %s" % (qualifier,
+                                                                          normalise_number(value)),
+                      "value": normalise_number(value), "unit": "", "level": "red",
+                      "qualifier": qualifier})
     for a, b, c in TIME_WINDOW.findall(text):
         surface = a or b or c
         if surface:
             found.append({"kind": "time_window", "surface": surface.lower(),
                           "value": surface.lower(), "unit": "", "level": "red"})
-    for value, unit in NUM_UNIT.findall(text):
-        found.append({"kind": "quantity", "surface": "%s %s" % (normalise_number(value), unit),
-                      "value": normalise_number(value), "unit": unit.lower(), "level": "red"})
+    for marker, value, unit in NUM_UNIT.findall(text):
+        qualifier = _qualifier(marker)
+        fact = {"kind": "quantity", "surface": "%s %s" % (normalise_number(value), unit),
+                "value": normalise_number(value), "unit": unit.lower(), "level": "red"}
+        if qualifier:
+            fact["qualifier"] = qualifier
+            fact["surface"] = "%s %s" % (qualifier, fact["surface"])
+        found.append(fact)
     lowered = text.lower()
     for term in domain_terms or []:
         if term and term.lower() in lowered:
@@ -110,7 +151,7 @@ def _facts(text, domain_terms):
 
     seen, unique = set(), []
     for f in found:
-        key = (f["kind"], f["value"], f["unit"])
+        key = _fact_key(f)
         if key not in seen:
             seen.add(key)
             unique.append(f)
@@ -212,7 +253,7 @@ def _multiset(facts, levels):
     for fact in facts:
         if fact["level"] not in levels:
             continue
-        key = (fact["kind"], fact["value"], fact["unit"])
+        key = _fact_key(fact)
         bag[key] = bag.get(key, 0) + 1
     return bag
 
@@ -220,8 +261,9 @@ def _multiset(facts, levels):
 def verify(before_text, after_text, domain_terms=None):
     """Red-lock integrity check between two versions of the same text.
 
-    Fails if any red fact disappeared, changed value, if any number appeared that
-    was not there before (inventing data is a violation, not a fix), or if the
+    Fails if any red fact disappeared, changed value or recognised qualifier, if
+    an already-known value receives a new comparison/approximation qualifier,
+    if any red value appeared that was not there before, or if the
     definition of a term used in a red fact was lost while the term is still used.
     That last case is the "number kept, meaning gone" failure the escalation exists
     to prevent, so it is enforced rather than merely reported.
@@ -236,17 +278,32 @@ def verify(before_text, after_text, domain_terms=None):
     for key, count in red_before.items():
         have = red_after.get(key, 0)
         if have < count:
-            kind, value, unit = key
+            kind, value, unit, qualifier = key
             same_kind = [k for k in red_after if k[0] == kind and k[2] == unit]
             if same_kind:
-                changed.append({"kind": kind, "was": value, "now": [k[1] for k in same_kind]})
+                item = {"kind": kind, "was": value, "now": list(dict.fromkeys(k[1] for k in same_kind))}
+                if qualifier or any(k[3] for k in same_kind):
+                    item["was_qualifier"] = qualifier or "unqualified"
+                    item["now_qualifiers"] = list(dict.fromkeys(k[3] or "unqualified" for k in same_kind))
+                changed.append(item)
             else:
-                missing.append({"kind": kind, "value": value, "unit": unit,
-                                "lost": count - have})
+                item = {"kind": kind, "value": value, "unit": unit, "lost": count - have}
+                if qualifier:
+                    item["qualifier"] = qualifier
+                missing.append(item)
 
     numbers_before = {f["value"] for f in before}
-    added = sorted({f["value"] for f in after} - numbers_before)
-    red_added = [f for f in after if f["level"] == "red" and f["value"] in set(added)]
+    added = {f["value"] for f in after} - numbers_before
+    red_added = []
+    for fact in after:
+        if fact["level"] != "red":
+            continue
+        qualifier = fact.get("qualifier", "")
+        if fact["value"] in added or (qualifier and _fact_key(fact) not in red_before):
+            item = {"kind": fact["kind"], "value": fact["value"]}
+            if qualifier:
+                item["qualifier"] = qualifier
+            red_added.append(item)
 
     terms_before = {t for entry in before_all["escalated"] for t in entry["shared_terms"]}
     terms_after = {t for entry in after_all["escalated"] for t in entry["shared_terms"]}
@@ -270,7 +327,7 @@ def verify(before_text, after_text, domain_terms=None):
         "ok": ok,
         "red_missing": missing,
         "red_changed": changed,
-        "red_added": [{"kind": f["kind"], "value": f["value"]} for f in red_added],
+        "red_added": red_added,
         "red_escalated_lost": escalated_lost,
         "yellow_dropped": yellow_dropped,
         "escalated_locks": before_all["escalated"],

@@ -147,6 +147,14 @@ python scripts/research.py citation-integrity audit/citation-integrity-input.jso
 
 PDF 下载、导入和阅读卡格式见 [文件接口](CONTRACTS.md)。全文阅读与期刊风格归纳需要模型实际执行，不能仅跑提取脚本。
 
+比较两份本地文本的事实锁时（两份文件留在私有研究目录），可运行：
+
+```bash
+python scripts/locks.py verify private/before.txt private/after.txt
+```
+
+除原有数值、单位与定义依赖外，明确识别的近似限定以及比较阈值方向、严格性也参与红锁比对；变化时在原有差异报告中列出限定并非零退出。等价写法可以保留同一限定。该检查不是完整语义核验，其他数量表达和条件仍按 [事实锁说明](../modules/four-box-compression.md#脚本怎么识别红锁)人工复核。
+
 ## 7. 更新和维护
 
 源码方式可在保存自己修改后 git pull。已安装或上传到会话的副本不会因 GitHub 更新自动替换，应重新下载并按宿主界面更新，保留旧版项目数据。
