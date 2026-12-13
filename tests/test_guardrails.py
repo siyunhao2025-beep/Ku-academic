@@ -233,6 +233,55 @@ class ProgressP5GuardTests(unittest.TestCase):
         results = progress.check_p5(self.ws, self.thr)
         self.assertFalse(self._fig_item(results))
 
+    def test_p5_does_not_count_malformed_claim_rows_as_linked(self):
+        good = {"claim_id": "CL1", "evidence_ids": ["E1"]}
+        result_claim = {"claim_id": "CL2", "result_files": ["analysis/results/value.csv"]}
+
+        def claim_check(payload):
+            write(self.ws, "claim-map.json", payload)
+            return next((ok, detail) for ok, name, detail in progress.check_p5(self.ws, self.thr)
+                        if name.startswith("每个论点都挂"))
+
+        for payload in ({"claims": [good, result_claim]}, [good, result_claim]):
+            self.assertTrue(claim_check(payload)[0])
+
+        bad_rows = [
+            ({"claims": [None]}, 1),
+            ({"claims": [good, None]}, 2),
+            ({"claims": [good, {"evidence_ids": "E1"}]}, 2),
+            ({"claims": [good, {"result_files": [None]}]}, 2),
+            ({"claims": [{"evidence_ids": ["E1"], "result_files": "value.csv"}]}, 1),
+            ({"claims": [{"evidence_ids": [" "]}]}, 1),
+        ]
+        for payload, index in bad_rows:
+            with self.subTest(payload=payload):
+                ok, detail = claim_check(payload)
+                self.assertFalse(ok, detail)
+                self.assertIn(f"第 {index} 项", detail)
+
+    def test_p5_does_not_drop_malformed_figure_rows(self):
+        figs = self._legal_figures()
+        self._materialise(figs)
+        self.assertTrue(self._fig_item(progress.check_p5(self.ws, self.thr)))
+        for bad in (None, "not an object"):
+            with self.subTest(bad=bad):
+                write(self.ws, "figures/manifest.json", {"figures": [*figs, bad]})
+                results = progress.check_p5(self.ws, self.thr)
+                self.assertFalse(self._fig_item(results), self._fig_detail(results))
+                self.assertIn(f"第 {len(figs) + 1} 项", self._fig_detail(results))
+
+    def test_figures_cli_reports_malformed_figure_row_without_traceback(self):
+        figs = self._legal_figures()
+        self._materialise(figs)
+        write(self.ws, "figures/manifest.json", {"figures": [*figs, None]})
+        result = subprocess.run(
+            [sys.executable, str(Path(progress.figures.__file__)), "check", str(self.ws)],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"第 {len(figs) + 1} 项", result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stdout + result.stderr)
+
     # ---- access 句子分级接入 P5 ----
     def _acc_item(self, results):
         for ok, n, _ in results:

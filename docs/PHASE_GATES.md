@@ -338,6 +338,8 @@
 }
 ```
 
+P5 逐项检查整个论点清单：每项必须是 JSON 对象，`evidence_ids` 或 `result_files` 至少有一项为非空字符串数组，元素不得为空白。另一项可以缺省、为 `null` 或空数组，但若提供其他无效类型或无效元素，即使已有有效关联也阻断。兼容旧的直接数组形式。脚本报告符合登记结构的条数与总条数及错误项位置，不会过滤掉坏记录。这只检查关联声明结构，不证明 ID、文件或引用真实存在并支持该论点；证据核验和作者判断仍须另行完成。
+
 ### `figures/manifest.json`（P5）
 
 ```json
@@ -372,6 +374,7 @@
 }
 ```
 
+- `figures` 必须为数组，每项必须是图件对象。非对象记录不会被忽略，P5 与独立图件检查均阻断，按原始清单位置报告错误。
 - `type` ∈ `{roadmap, schematic, data}`；roadmap 与 data 必须有，schematic 缺失时 `schematic_not_needed_reason` 必须写明理由。
 - 数据图 `colors.palette` 必须在无障碍名单（okabe-ito / tol-* / viridis / cividis / magma / plasma / inferno），禁用 jet/rainbow；`n_series>1` 必须有 `redundant_encoding`，`n_series>6` 判拆图；schematic 必须 `conceptual=true` 且图注含"概念示意/Conceptual"。
 - `visual_review` 是对象而非字符串：`status=passed` 必须同时有 `reviewed_by` 与 `reviewed_at`；正数 `reviewed_width_mm` 必须与图件正数 `target_width_mm` 在 0.1 mm 内一致，并用 `output_sha256` 绑定当前文件。**人眼确认不能由文件存在推断**；脚本不测量真实物理尺寸，也不替代最终尺寸下的逐图检查。

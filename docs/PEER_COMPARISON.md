@@ -415,3 +415,21 @@ P0–P6、事实锁、变更传播与 `research-mother` 母架构不变。不增
 此措施只保护明确识别的数字单位、样本量、比较阈值及限定，不能证明两个句子科学语义相同。
 原事实锁等级、五道关卡顺序、P0–P6、可替换领域包、引用身份与支持核验、变更传播和
 `research-mother` 母架构均不变。未改变任何阶段阈值、研究内容或领域包。
+
+## 2026-12-13 P5 论点与图件清单的逐项覆盖
+
+深读 [DuXC/evidence-synthesis-skills 的锁定提交](https://github.com/DuXC/evidence-synthesis-skills/tree/a427f4c30c65d77892fcaeb3eb45c5c6fc548fca)。
+根 `LICENSE` 为 MIT，另有 `THIRD_PARTY_NOTICES.md`；2026-12-13 10:24:47（Asia/Shanghai）
+采集 GitHub 公共 REST `stargazers_count` 为 0★。静态阅读 `skills/database-export-verification/SKILL.md`、
+其回执契约、`validate_bibliographic_export.py`（包括内置自检），以及投稿证明质检入口与真值层次契约。
+上游区分预期记录数与解析结果，检查重复、损坏及缺失记录，并将问题纳入回执。
+
+本仓仅参考“原始登记的每条记录均须进入检查，不能过滤错误后宣布全部通过”的原则。
+先以合成反例证实 P5 旧论点判断会忽略非对象行、误计无效关联字段，旧图件判断也可能丢弃
+坏行；独立图件 CLI 对非对象行则会报异常。独立修正现有 `progress.py` 和 `figures.py`：
+保留两种既有论点清单外形，逐项检查对象及有效登记关联，P5 与 CLI 复用图件对象检查并定位坏行。
+没有复制上游编程实现、提示词、模板、测试、数据、出版证明流程或文献导出解析器；没有执行
+第三方脚本、安装器、hooks 或访问投稿服务。不增依赖或外部服务。
+
+修正仅保证登记结构与清单覆盖，不证明关联证据存在或科学支持，也不替代图件人工审查。
+`research-mother` 标识、P0–P6、硬闸门、可替换领域包、引用双检、事实锁、变更传播与领域中立母架构不变。

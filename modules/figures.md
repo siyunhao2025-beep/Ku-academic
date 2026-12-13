@@ -351,6 +351,7 @@ python scripts/figures.py check <workspace>     # 校验全部图件，有阻断
 
 | 规则 | 脚本怎么判 | 级别 |
 |---|---|---|
+| 清单记录完整 | `figures` 是数组，每项均为对象；非对象记录按原始位置报告，P5 同样阻断，不忽略坏条目 | 阻断 |
 | 三类图齐全 | 必须有 roadmap 与 data；schematic 缺失时除非在 `schematic_not_needed_reason` 写明理由否则阻断 | 阻断 |
 | 数据图可复现链 | `source_data → script → outputs` 指向的文件必须真实存在，source_data 须在结果/输入登记目录 | 阻断 |
 | 矢量输出 | 每张图 outputs 至少一个 `.pdf/.svg/.eps` | 阻断 |

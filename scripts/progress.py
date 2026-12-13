@@ -282,9 +282,30 @@ def check_p5(ws: Path, thr):
     cm = load_json(ws / "claim-map.json")
     claims = cm.get("claims", cm) if isinstance(cm, dict) else cm
     claims = claims if isinstance(claims, list) else []
-    linked = all(c.get("evidence_ids") or c.get("result_files") for c in claims
-                 if isinstance(c, dict))
-    r.append((bool(claims) and linked, "每个论点都挂了证据/结果", f"{len(claims)} 个论点"))
+    claim_errors = []
+    for index, claim in enumerate(claims, 1):
+        if not isinstance(claim, dict):
+            claim_errors.append(f"第 {index} 项不是论点对象")
+            continue
+        linked, invalid_fields = False, []
+        for field in ("evidence_ids", "result_files"):
+            links = claim.get(field)
+            if links is None:
+                continue
+            if (not isinstance(links, list)
+                    or any(not isinstance(link, str) or not link.strip() for link in links)):
+                invalid_fields.append(field)
+            elif links:
+                linked = True
+        if invalid_fields:
+            claim_errors.append(f"第 {index} 项关联字段不是有效的字符串列表："
+                                + "、".join(invalid_fields))
+        elif not linked:
+            claim_errors.append(f"第 {index} 项没有 evidence_ids 或 result_files")
+    claim_detail = f"{len(claims) - len(claim_errors)}/{len(claims)} 个论点有有效登记关联"
+    if claim_errors:
+        claim_detail += "；" + "；".join(claim_errors)
+    r.append((bool(claims) and not claim_errors, "每个论点都挂了证据/结果", claim_detail))
 
     # 图件护栏：直接复用 figures.check_one，规则单一事实源在 modules/figures.md
     fm = load_json(ws / "figures" / "manifest.json")
@@ -293,8 +314,12 @@ def check_p5(ws: Path, thr):
     if not isinstance(fm, dict):
         fig_errors.append("figures/manifest.json 缺失或损坏（先 figures.py init）")
     else:
-        figs = [f for f in (fm.get("figures") or []) if isinstance(f, dict)]
-        types_ = {f.get("type") for f in figs}
+        raw_figs = fm.get("figures")
+        if not isinstance(raw_figs, list):
+            fig_errors.append("figures/manifest.json 的 figures 必须是数组")
+        else:
+            figs = raw_figs
+        types_ = {f.get("type") for f in figs if isinstance(f, dict)}
         if "roadmap" not in types_:
             fig_errors.append("缺科研线路图 roadmap")
         if "data" not in types_:
@@ -302,9 +327,10 @@ def check_p5(ws: Path, thr):
         if "schematic" not in types_:
             if not (fm.get("schematic_not_needed_reason") or "").strip():
                 fig_errors.append("缺原理示意图，或在 schematic_not_needed_reason 写明不需要的理由")
-        for f in figs:
+        for index, f in enumerate(figs, 1):
             errs, _ = figures.check_one(ws, f)
-            fig_errors.extend(errs)
+            fig_errors.extend(f"第 {index} 项：{err}" if not isinstance(f, dict) else err
+                              for err in errs)
     r.append((len(fig_errors) == 0,
               "图件护栏通过（三类图/无障碍配色/冗余通道/矢量/可复现链/人眼审查署名）",
               "；".join(fig_errors[:3]) if fig_errors else f"{len(figs)} 张图"))

@@ -330,6 +330,8 @@ def _check_editable_artifact(ws, fig):
 
 def check_one(ws, fig):
     """返回 (errors 阻断, warnings 建议)。"""
+    if not isinstance(fig, dict):
+        return ["图件条目必须是对象"], []
     errors, warnings = [], []
     fid = fig.get("id", "<无id>")
     ftype = fig.get("type")
@@ -474,9 +476,9 @@ def cmd_check(ws):
         sys.exit(1)
 
     all_errors, all_warnings = [], []
-    for fig in figs:
+    for index, fig in enumerate(figs, 1):
         e, w = check_one(ws, fig)
-        all_errors += e
+        all_errors += [f"第 {index} 项：{err}" if not isinstance(fig, dict) else err for err in e]
         all_warnings += w
 
     types = {f.get("type") for f in figs if isinstance(f, dict)}
