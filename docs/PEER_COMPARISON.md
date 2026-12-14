@@ -433,3 +433,19 @@ P0–P6、事实锁、变更传播与 `research-mother` 母架构不变。不增
 
 修正仅保证登记结构与清单覆盖，不证明关联证据存在或科学支持，也不替代图件人工审查。
 `research-mother` 标识、P0–P6、硬闸门、可替换领域包、引用双检、事实锁、变更传播与领域中立母架构不变。
+
+## 2026-12-14 P5 论点证据编号回查
+
+深读 [spqr-86/research-state-mcp 的锁定提交](https://github.com/spqr-86/research-state-mcp/tree/04f24e586c31007ed34a03f4d380f797b92f35d8)。
+根 `LICENSE` 为 MIT；2026-12-14 10:14:42（Asia/Shanghai）公开 GitHub REST 单点为 0★。
+静态核对 `skill/SKILL.md`、`docs/research/2026-07-26-citation-enforcement.md`、
+`docs/research/2026-07-26-fragment-provenance.md`、`src/research_state/briefs.py` 以及
+`tests/test_citation_rejection.py`。上游核对已发放的片段编号，再检查引文；存在性不等于支持。
+
+本仓先以合成反例确认旧 P5 对未知或重复的证据编号及不可读账本仍可能报告有效关联。
+仅参考编号须回查登记源的原则，在 `progress.py` 内用原有标准库和 `evidence.json` 独立检查
+论点声明的所有证据 ID 是否唯一匹配，并定位错项；保留纯结果关联、不改变 P2 身份核验和
+引用支持核验，也不增加格式字段、阈值、工作流、MCP、SQLite、外部服务或依赖。
+未复制上游实现、提示词、模板、引文匹配方法、测试或资料，未执行其脚本或安装器。
+编号匹配不证明证据真实、引用支持论点或结果文件实际存在；`research-mother` 标识、P0–P6、
+硬闸门、可替换领域包、引用双检、事实锁、变更传播与领域中立母架构保持不变。

@@ -283,6 +283,7 @@ def check_p5(ws: Path, thr):
     claims = cm.get("claims", cm) if isinstance(cm, dict) else cm
     claims = claims if isinstance(claims, list) else []
     claim_errors = []
+    record_ids = None
     for index, claim in enumerate(claims, 1):
         if not isinstance(claim, dict):
             claim_errors.append(f"第 {index} 项不是论点对象")
@@ -302,6 +303,25 @@ def check_p5(ws: Path, thr):
                                 + "、".join(invalid_fields))
         elif not linked:
             claim_errors.append(f"第 {index} 项没有 evidence_ids 或 result_files")
+        else:
+            refs = claim.get("evidence_ids") or []
+            if refs and record_ids is None:
+                try:
+                    evidence = load_json(ws / "evidence.json")
+                except (OSError, UnicodeError):
+                    evidence = None
+                records = evidence.get("evidence", evidence) if isinstance(evidence, dict) else evidence
+                records = records if isinstance(records, list) else []
+                record_ids = Counter(e["id"] for e in records
+                                     if isinstance(e, dict) and isinstance(e.get("id"), str))
+            link_errors = []
+            for ref in dict.fromkeys(refs):
+                if record_ids[ref] == 0:
+                    link_errors.append(f"{ref} 不存在（未登记或账本不可读）")
+                elif record_ids[ref] > 1:
+                    link_errors.append(f"{ref} 在证据矩阵重复")
+            if link_errors:
+                claim_errors.append(f"第 {index} 项：" + "；".join(link_errors))
     claim_detail = f"{len(claims) - len(claim_errors)}/{len(claims)} 个论点有有效登记关联"
     if claim_errors:
         claim_detail += "；" + "；".join(claim_errors)

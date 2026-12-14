@@ -236,6 +236,7 @@ class ProgressP5GuardTests(unittest.TestCase):
     def test_p5_does_not_count_malformed_claim_rows_as_linked(self):
         good = {"claim_id": "CL1", "evidence_ids": ["E1"]}
         result_claim = {"claim_id": "CL2", "result_files": ["analysis/results/value.csv"]}
+        write(self.ws, "evidence.json", {"evidence": [{"id": "E1", "citation_verdict": "VERIFIED"}]})
 
         def claim_check(payload):
             write(self.ws, "claim-map.json", payload)
@@ -258,6 +259,46 @@ class ProgressP5GuardTests(unittest.TestCase):
                 ok, detail = claim_check(payload)
                 self.assertFalse(ok, detail)
                 self.assertIn(f"第 {index} 项", detail)
+
+    def test_p5_claim_evidence_ids_must_resolve_to_unique_current_records(self):
+        e1 = {"id": "E1", "citation_verdict": "VERIFIED"}
+        e2 = {"id": "E2", "citation_verdict": "VERIFIED"}
+        result_claim = {"claim_id": "CL0", "result_files": ["analysis/results/value.csv"]}
+
+        def claim_check(claims):
+            write(self.ws, "claim-map.json", {"claims": claims})
+            return next((ok, detail) for ok, name, detail in progress.check_p5(self.ws, self.thr)
+                        if name.startswith("每个论点都挂"))
+
+        self.assertTrue(claim_check([result_claim])[0])
+        with self.subTest(ledger="missing"):
+            ok, detail = claim_check([result_claim, {"evidence_ids": ["E1"]}])
+            self.assertFalse(ok, detail)
+            self.assertIn("E1 不存在", detail)
+        for ledger in ([e1, e2], {"evidence": [e1, e2]}):
+            write(self.ws, "evidence.json", ledger)
+            self.assertTrue(claim_check([result_claim, {"claim_id": "CL1", "evidence_ids": ["E1", "E2"]},
+                                         {"claim_id": "CL2", "evidence_ids": ["E1"]}])[0])
+
+        for ledger, links, reason in (
+            ([e1, e2], ["E99"], "E99 不存在"),
+            ([e1, e2], ["E1", "E99"], "E99 不存在"),
+            ([e1, e2, dict(e1)], ["E1"], "E1 在证据矩阵重复"),
+            ({"evidence": {"E1": e1}}, ["E1"], "E1 不存在"),
+            ("{invalid JSON", ["E1"], "E1 不存在"),
+            (b"\xff", ["E1"], "E1 不存在"),
+        ):
+            with self.subTest(reason=reason, ledger=ledger, links=links):
+                if isinstance(ledger, bytes):
+                    (self.ws / "evidence.json").write_bytes(ledger)
+                else:
+                    write(self.ws, "evidence.json", ledger)
+                self.assertTrue(claim_check([result_claim])[0])
+                ok, detail = claim_check([result_claim, {"claim_id": "CL1", "evidence_ids": links,
+                                                        "result_files": ["analysis/results/value.csv"]}])
+                self.assertFalse(ok, detail)
+                self.assertIn("第 2 项", detail)
+                self.assertIn(reason, detail)
 
     def test_p5_does_not_drop_malformed_figure_rows(self):
         figs = self._legal_figures()
