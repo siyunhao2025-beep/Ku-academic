@@ -103,6 +103,10 @@ python scripts/review.py response review/panel.json methods-reviewer.1 \
 python scripts/review.py verdict review/panel.json --report review/review.md
 ```
 
+同一面板 JSON 对象内的成员名不得重复，嵌套的意见和回应对象也一样；不同对象可使用相同
+字段名。发现重复时审稿命令报错退出，不重写面板或生成报告；P6 的进度检查也不计为面板
+已运行。保留原文件，按稿件、意见及回应记录核实唯一值后再重跑。结构可读不等于评审通过。
+
 严重度：`blocker` / `major` / `minor` / `positive`。
 类型：`science`（科学内容，计入覆盖率）或 `format`（格式，不计入）。
 状态：`open` / `resolved` / `author_decision`。

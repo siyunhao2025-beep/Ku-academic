@@ -565,7 +565,17 @@ def render_report(panel):
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    path = Path(path)
+
+    def panel_object(pairs):
+        names = set()
+        for name, _ in pairs:
+            if name in names:
+                raise ValueError(f"{path.name}: duplicate JSON member {name!r}")
+            names.add(name)
+        return dict(pairs)
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=panel_object)
 
 
 def write_json(path, data):

@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import figures  # noqa: E402  图件护栏（单一事实源，规则见 modules/figures.md）
 import access   # noqa: E402  引用句子强度 × 访问级别护栏
 import reading  # noqa: E402  登记的本地全文版本
+import review   # noqa: E402  与审稿命令共用面板读取规则
 
 # ---------- 阈值（工程下限，可被 domain.json 覆盖） ----------
 DEFAULT_THRESHOLDS = {
@@ -393,11 +394,18 @@ def check_p6(ws: Path, thr):
     else:
         r.append((False, "引用终检已完成", "citation-final.json 缺失"))
 
-    panel = load_json(ws / "review" / "panel.json")
+    panel_detail = "未运行"
+    try:
+        panel = review.read_json(ws / "review" / "panel.json")
+    except FileNotFoundError:
+        panel = None
+    except (OSError, ValueError) as exc:
+        panel = None
+        panel_detail = f"审稿人面板不可读：{exc}"
     verdict = panel.get("verdict") if isinstance(panel, dict) else None
     r.append((verdict in ("READY_FOR_HUMAN_SUBMISSION_CHECK", "PANEL_DISAGREEMENT",
                           "REVISION_REQUIRED", "BLOCKED"),
-              "审稿人面板已运行", str(verdict) if verdict else "未运行"))
+              "审稿人面板已运行", str(verdict) if verdict else panel_detail))
 
     sub = read_text(ws / "submission-checklist.md")
     d, t = count_checkboxes(sub)

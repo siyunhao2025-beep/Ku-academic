@@ -5,6 +5,8 @@ average reviewers together, pass a panel that found no scientific problems, or
 emit an acceptance probability.
 """
 import json
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 import sys
 import tempfile
@@ -301,6 +303,26 @@ class CliTests(unittest.TestCase):
                      if item["input_id"] == input_id)
         self.assertEqual(entry["status"], "REVIEWED")
         self.assertEqual(entry["evidence_locator"], "manuscript/draft.md")
+
+    def test_review_refuses_duplicate_json_members_and_preserves_panel(self):
+        normal = json.dumps(full_panel())
+        report = self.dir / "review.md"
+        cases = (
+            ('"manuscript": "manuscript/draft.md"',
+             '"manuscript": "old-draft.md", "manuscript": "manuscript/draft.md"', "manuscript"),
+            ('"findings": []', '"findings": [], "findings": []', "findings"),
+        )
+        for old, duplicate, key in cases:
+            with self.subTest(key=key):
+                self.panel.write_text(normal.replace(old, duplicate, 1), encoding="utf-8")
+                original = self.panel.read_bytes()
+                error = StringIO()
+                with redirect_stderr(error):
+                    code = review.main(["verdict", str(self.panel), "--report", str(report)])
+                self.assertEqual(code, 2)
+                self.assertIn(f"duplicate JSON member {key!r}", error.getvalue())
+                self.assertEqual(self.panel.read_bytes(), original)
+                self.assertFalse(report.exists())
 
     def test_response_command_records_point_by_point_entry(self):
         review.main(["panel", "m.md", "--out", str(self.panel)])

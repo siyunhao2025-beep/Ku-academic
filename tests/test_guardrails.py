@@ -119,6 +119,20 @@ class ProgressGateTests(unittest.TestCase):
         failures = [detail for ok, _, detail in progress.check_p2(self.ws, thresholds) if not ok]
         self.assertEqual([], failures)
 
+    def test_p6_does_not_credit_review_panel_with_duplicate_json_members(self):
+        def panel_row():
+            return next((ok, detail) for ok, name, detail in progress.check_p6(self.ws, self.thr)
+                        if name == "审稿人面板已运行")
+
+        write(self.ws, "review/panel.json", {"verdict": "REVISION_REQUIRED",
+                                             "reviewers": [{"findings": []}, {"findings": []}]})
+        self.assertEqual(panel_row(), (True, "REVISION_REQUIRED"))
+        write(self.ws, "review/panel.json",
+              '{"verdict":"REVISION_REQUIRED","reviewers":[{"findings":[],"findings":[]}]}')
+        ok, detail = panel_row()
+        self.assertFalse(ok, detail)
+        self.assertIn("duplicate JSON member 'findings'", detail)
+
 
 class ProgressP5GuardTests(unittest.TestCase):
     """P5 闸门复用 figures.py / access.py：图件护栏与引用访问分级。"""
