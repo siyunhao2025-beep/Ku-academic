@@ -172,6 +172,14 @@ class DeaiTests(unittest.TestCase):
         self.assertEqual(out['verdict'], 'reject')
         self.assertIn('12.5', out['report'])
 
+    def test_polish_that_changes_numeric_qualification_is_rejected(self):
+        for before, after in [('Measured about 12.5 K.', 'Measured 12.5 K.'),
+                              ('Keep values <= 6 h.', 'Keep values > 6 h.')]:
+            with self.subTest(before=before, after=after):
+                out = gates.gate_deai_polish(before, paragraph={}, text_after=after)
+                self.assertEqual(out['verdict'], 'reject')
+                self.assertFalse(out['details']['red_lock_check']['ok'])
+
     def test_cliche_is_flagged(self):
         out = gates.gate_deai_polish('综上所述，中层温度上升 12.5 K。', paragraph={})
         self.assertIn('综上所述', out['details']['cliche_phrases'])
