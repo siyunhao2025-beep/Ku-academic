@@ -107,6 +107,11 @@ python scripts/review.py verdict review/panel.json --report review/review.md
 字段名。发现重复时审稿命令报错退出，不重写面板或生成报告；P6 的进度检查也不计为面板
 已运行。保留原文件，按稿件、意见及回应记录核实唯一值后再重跑。结构可读不等于评审通过。
 
+P6 进度读取审稿脚本实际写入的 `panel_verdict`，展示未完成、阻断、分歧或待返修的实际状态，
+不将其误报为“未运行”，也不计为通过。当前面板只有 `READY_FOR_HUMAN_SUBMISSION_CHECK`
+才满足这一项。只有未包含 `panel_verdict` 的旧面板仍按 `verdict` 记录运行进度；旧进度勾选
+不代表投稿就绪。两个字段不一致时先核对原面板，不以其中一个值覆盖另一个。
+
 严重度：`blocker` / `major` / `minor` / `positive`。
 类型：`science`（科学内容，计入覆盖率）或 `format`（格式，不计入）。
 状态：`open` / `resolved` / `author_decision`。

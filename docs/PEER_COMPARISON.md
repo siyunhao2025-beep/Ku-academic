@@ -462,3 +462,16 @@ P0–P6、事实锁、变更传播与 `research-mother` 母架构不变。不增
 由 `progress.py` 的 P6 面板检查共用该读取规则；不改变其他工件解析、审稿阈值、评分、
 意见与回应状态或现有 CLI 参数。没有复制第三方实现、测试、提示词或模板，也未引入依赖。
 结构唯一性不等同评审完成或科学支持；P0–P6、领域中立、事实锁、引用双检与变更传播不变。
+
+## 2026-12-16 区分面板运行状态与人工投稿复核就绪
+
+技术参考：[Beeeeeeelle/review-evidence-workflow 的锁定提交](https://github.com/Beeeeeeelle/review-evidence-workflow/tree/98fba3ada7911852b7eca4e78ea50cd0d1d3ad0d)。
+根 `LICENSE` 为 Apache-2.0；2026-12-16 15:04:24（Asia/Shanghai）公开 GitHub REST 单点为 0★。
+静态读审阅工作流入口、`docs/ADJUDICATION.md`、`docs/VALIDATION.md` 和 `tests/test_reuse.py`。
+只参考将收到记录、未决裁决与授权就绪分开呈现的原则；不接入其编审网页、PDF 包、依赖、
+裁决协议或人工授权流程，未复制第三方代码、测试、模板、提示词或文稿。
+
+本仓用现有审稿命令和临时合成面板复现：审稿脚本写 `panel_verdict`，P6 进度误读为未运行；
+旧字段与当前结论矛盾时也可能被计为完成。独立修复 P6 的只读进度衔接：展示当前结论，
+仅当前的人工投稿复核就绪计为通过，显式报告双字段冲突；保留只有旧字段时的运行进度兼容。
+不更改面板计算、证据门、评分、文件格式或命令。不证明审稿结论、科学有效性或录用。

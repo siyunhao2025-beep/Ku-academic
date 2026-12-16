@@ -395,6 +395,7 @@ def check_p6(ws: Path, thr):
         r.append((False, "引用终检已完成", "citation-final.json 缺失"))
 
     panel_detail = "未运行"
+    panel_ok = False
     try:
         panel = review.read_json(ws / "review" / "panel.json")
     except FileNotFoundError:
@@ -402,10 +403,20 @@ def check_p6(ws: Path, thr):
     except (OSError, ValueError) as exc:
         panel = None
         panel_detail = f"审稿人面板不可读：{exc}"
-    verdict = panel.get("verdict") if isinstance(panel, dict) else None
-    r.append((verdict in ("READY_FOR_HUMAN_SUBMISSION_CHECK", "PANEL_DISAGREEMENT",
-                          "REVISION_REQUIRED", "BLOCKED"),
-              "审稿人面板已运行", str(verdict) if verdict else panel_detail))
+    if isinstance(panel, dict):
+        ready = "READY_FOR_HUMAN_SUBMISSION_CHECK"
+        if "panel_verdict" in panel:
+            verdict = panel["panel_verdict"]
+            if "verdict" in panel and verdict != panel["verdict"]:
+                panel_detail = "panel_verdict 与旧字段 verdict 不一致，请核对面板"
+            else:
+                panel_ok = verdict == ready
+                panel_detail = verdict if isinstance(verdict, str) and verdict else "panel_verdict 缺少有效状态"
+        else:
+            verdict = panel.get("verdict")
+            panel_ok = verdict in (ready, "PANEL_DISAGREEMENT", "REVISION_REQUIRED", "BLOCKED")
+            panel_detail = str(verdict) if verdict else panel_detail
+    r.append((panel_ok, "审稿人面板已运行", panel_detail))
 
     sub = read_text(ws / "submission-checklist.md")
     d, t = count_checkboxes(sub)

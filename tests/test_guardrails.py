@@ -133,6 +133,41 @@ class ProgressGateTests(unittest.TestCase):
         self.assertFalse(ok, detail)
         self.assertIn("duplicate JSON member 'findings'", detail)
 
+    def test_p6_panel_status_reads_review_cli_output(self):
+        write(self.ws, "manuscript/draft.md", "# Synthetic manuscript\n")
+        path = self.ws / "review" / "panel.json"
+        self.assertEqual(progress.review.main([
+            "panel", str(self.ws / "manuscript" / "draft.md"), "--out", str(path),
+        ]), 0)
+        original = path.read_bytes()
+        self.assertEqual(progress.review.read_json(path)["panel_verdict"], "INCOMPLETE")
+        self.assertIn((False, "审稿人面板已运行", "INCOMPLETE"),
+                      progress.check_p6(self.ws, self.thr))
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_p6_panel_status_only_credits_ready_current_verdict(self):
+        ready = "READY_FOR_HUMAN_SUBMISSION_CHECK"
+        cases = [(status, False) for status in (
+            "BLOCKED", "PANEL_DISAGREEMENT", "REVISION_REQUIRED",
+            "INSUFFICIENT_SCIENTIFIC_COVERAGE", "REVIEW_COVERAGE_INCOMPLETE",
+            "RESPONSE_COVERAGE_INCOMPLETE",
+        )] + [(ready, True)]
+        for status, expected in cases:
+            with self.subTest(status=status):
+                write(self.ws, "review/panel.json", {"panel_verdict": status})
+                self.assertIn((expected, "审稿人面板已运行", status),
+                              progress.check_p6(self.ws, self.thr))
+
+    def test_p6_panel_status_rejects_conflicts_with_legacy_verdict(self):
+        ready = "READY_FOR_HUMAN_SUBMISSION_CHECK"
+        for current, legacy in (("BLOCKED", ready), (ready, "BLOCKED"), (None, ready)):
+            with self.subTest(current=current, legacy=legacy):
+                write(self.ws, "review/panel.json", {"panel_verdict": current, "verdict": legacy})
+                ok, detail = next((ok, detail) for ok, name, detail in progress.check_p6(self.ws, self.thr)
+                                  if name == "审稿人面板已运行")
+                self.assertFalse(ok, detail)
+                self.assertIn("不一致", detail)
+
 
 class ProgressP5GuardTests(unittest.TestCase):
     """P5 闸门复用 figures.py / access.py：图件护栏与引用访问分级。"""
